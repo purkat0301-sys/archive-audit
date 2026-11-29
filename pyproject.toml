@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "archive-audit"
+version = "0.1.0"
+description = "Audit a .zip or .tar before you extract it: path traversal, absolute paths, links that point outside, writes through links, special files, duplicate and case-colliding names, and size bombs. Reads headers only. Zero dependencies."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "MuhammetAli Ferhat" }]
+keywords = ["zip", "tar", "archive", "security", "path-traversal", "zip-slip", "audit", "cli", "defensive"]
+classifiers = ["License :: OSI Approved :: MIT License", "Programming Language :: Python :: 3"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[project.scripts]
+archive-audit = "archive_audit.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

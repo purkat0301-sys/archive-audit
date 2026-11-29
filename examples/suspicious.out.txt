@@ -1,0 +1,12 @@
+examples/suspicious.zip: zip, 7 member(s), 5 finding(s)
+  error AA002 '../notes.txt': path climbs out of the extraction folder with ..
+  error AA001 'C:\\temp\\x.txt': absolute path (starts with / or a drive letter or a UNC prefix)
+  warn  AA008 'README.TXT': names that differ only in letter case (collide on Windows and macOS) (vs Readme.txt)
+  info  AA011 'docs/CON.txt': Windows reserved device name or trailing dot / space
+  error AA003 'shortcut': symlink or hard link points outside the extraction folder (-> /etc)
+examples/suspicious.tar: tar, 6 member(s), 5 finding(s)
+  error AA002 '../../outside.txt': path climbs out of the extraction folder with ..
+  error AA001 '/tmp/absolute.txt': absolute path (starts with / or a drive letter or a UNC prefix)
+  error AA003 'data': symlink or hard link points outside the extraction folder (-> ../../shared)
+  error AA004 'data/report.csv': member is written through an earlier symlink (through data)
+  warn  AA006 'tools/run.sh': setuid / setgid bit or world-writable permissions (0o4755)

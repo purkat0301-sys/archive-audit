@@ -1,0 +1,6 @@
+{
+  "shots": [
+    {"output": "docs/audit.svg", "command": ["sh", "-c", "archive-audit examples/suspicious.zip examples/suspicious.tar 2>&1"], "show": "archive-audit examples/suspicious.zip examples/suspicious.tar", "expect_exit": 1, "cols": 150},
+    {"output": "docs/eval.svg", "command": ["sh", "-c", "sed 1d docs/eval-output.txt | cut -c1-165"], "show": "python eval/behavior_eval.py 1500 600", "expect_exit": 0, "cols": 165}
+  ]
+}

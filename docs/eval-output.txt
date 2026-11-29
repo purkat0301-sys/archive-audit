@@ -1,0 +1,18 @@
+$ python eval/behavior_eval.py 1500 600
+seed 20261129
+   5645  member verdicts compared
+   5645  member verdicts equal to tarfile.data_filter
+   1500  tar archives
+      0  tar: escaped and NOT flagged (missed)
+    982  tar: escaped and flagged (caught)
+    982  tar: escaped under naive extraction
+   1342  tar: flagged (AA001-AA004)
+    600  zip archives (one name each)
+    207  zip: unzip put it somewhere other than its plain name
+    167  zip: unzip rewrote it and we flagged it
+     40  zip: unzip rewrote it, we did NOT flag it - name with .. that stays inside (unzip drops the .. part)
+      0  zip: unzip wrote OUTSIDE the folder
+    370  zip: we flagged (AA001/AA002/AA012)
+     90  zip: we flagged it, unzip did not rewrite it - absolute name (unzip makes it relative)
+     35  zip: we flagged it, unzip did not rewrite it - backslash name in a Unix-made zip (literal on Linux, a separator on Windows)
+     78  zip: we flagged it, unzip did not rewrite it - drive-letter name (a Windows path; literal on Linux)
