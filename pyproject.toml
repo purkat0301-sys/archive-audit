@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "archive-audit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Audit a .zip or .tar before you extract it: path traversal, absolute paths, links that point outside, writes through links, special files, duplicate and case-colliding names, and size bombs. Reads headers only. Zero dependencies."
 readme = "README.md"
 license = { file = "LICENSE" }
