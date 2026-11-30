@@ -1,15 +1,19 @@
 """Read the member list of a zip or tar archive and report what would be unsafe to extract.
 
 Nothing is extracted. Zip members are read from the central directory, tar members from their headers.
+gzip, bzip2 and xz streams (single files or compressed tars) are decompressed in memory and counted.
 """
 from __future__ import annotations
 
+import os
 import posixpath
 import re
 import stat
 import tarfile
 import zipfile
 from dataclasses import dataclass, field
+
+from . import streams
 
 RULES = {
     "AA001": ("error", "absolute path (starts with / or a drive letter or a UNC prefix)"),
@@ -71,6 +75,9 @@ class Report:
     kind: str
     members: list = field(default_factory=list)
     findings: list = field(default_factory=list)
+    unpacked: int | None = None  # bytes out of the compressed stream (gzip/bzip2/xz only)
+    packed: int | None = None  # compressed file size (gzip/bzip2/xz only)
+    capped: bool = False  # counting stopped at the size limit
 
     def errors(self):
         return [f for f in self.findings if f.level == "error"]
@@ -222,6 +229,64 @@ def audit_members(kind: str, mem: list[Member], limits: Limits | None = None) ->
     return rep
 
 
+def _compressed_tar(path, comp: str, limits: Limits) -> Report:
+    """Members of a gzip/bzip2/xz tar, read from one pass over the decompressed stream."""
+    out = []
+    try:
+        with streams._open(path, comp) as raw:
+            c = streams.Counting(raw, limits.max_total)
+            capped = False
+            try:
+                with tarfile.open(fileobj=c, mode="r|") as tf:
+                    for m in tf:
+                        kind = "dir" if m.isdir() else "symlink" if m.issym() else "hardlink" if m.islnk() else "file" if m.isreg() else "special"
+                        out.append(Member(m.name, kind, m.size, 0, m.mode, m.linkname if kind in ("symlink", "hardlink") else ""))
+                        if len(out) > limits.max_members:
+                            break
+                c.drain()  # end-of-archive blocks and anything after them still come out of the stream
+            except streams.Capped:
+                capped = True
+    except streams.StreamError as e:
+        raise ArchiveError(f"{path}: damaged {comp} stream ({e})") from e
+    except (tarfile.TarError, EOFError) as e:
+        raise ArchiveError(f"{path}: damaged tar inside {comp} ({e})") from e
+    rep = audit_members(f"tar+{comp}", out, limits)
+    _stream_findings(rep, path, c.count, capped, limits)
+    return rep
+
+
+def _stream_findings(rep: Report, path, unpacked: int, capped: bool, limits: Limits) -> None:
+    packed = os.path.getsize(path)
+    rep.unpacked, rep.packed, rep.capped = unpacked, packed, capped
+    if capped:
+        rep.findings.append(Finding("AA010", "(stream)", f"more than {limits.max_total} bytes after decompression; reading stopped there"))
+    elif unpacked >= limits.min_ratio_size and unpacked / max(packed, 1) > limits.max_ratio:
+        rep.findings.append(Finding("AA010", "(stream)", f"ratio {unpacked // max(packed, 1)}:1, {unpacked} bytes from {packed}"))
+
+
+def _single(path, comp: str, limits: Limits) -> Report:
+    """A gzip/bzip2/xz file that does not hold a tar: one member, named as gunzip -N / bunzip2 / unxz would."""
+    stored = (streams.gzip_name(path) or "").rsplit("/", 1)[-1] if comp == "gzip" else ""  # gunzip -N keeps the last part only
+    name = stored or streams.default_name(path, comp)
+    try:
+        unpacked, capped = streams.unpacked_size(path, comp, limits.max_total)
+    except streams.StreamError as e:
+        raise ArchiveError(f"{path}: damaged {comp} stream ({e})") from e
+    rep = audit_members(comp, [Member(name, "file", unpacked, 0)], limits)
+    rep.findings = [f for f in rep.findings if f.member != "(archive)"]  # the stream checks below cover size
+    _stream_findings(rep, path, unpacked, capped, limits)
+    return rep
+
+
 def audit(path, limits: Limits | None = None) -> Report:
+    limits = limits or Limits()
+    p = str(path)
+    if not zipfile.is_zipfile(p):
+        try:
+            comp = streams.compression(p)
+        except OSError as e:
+            raise ArchiveError(f"{p}: {e}") from e
+        if comp:
+            return _compressed_tar(p, comp, limits) if streams.is_tar(p, comp) else _single(p, comp, limits)
     kind, mem = members(path)
     return audit_members(kind, mem, limits)

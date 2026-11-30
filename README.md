@@ -1,5 +1,5 @@
 > **That `.zip` from a stranger might write to `../../.ssh/authorized_keys`. A symlink might point at `/etc`, and the file after it lands there. How do you know before you extract?**
-> archive-audit reads only the member list of a zip or tar and tells you which entries would escape the folder, plus links, special files, name collisions and size bombs. It never extracts. Zero dependencies.
+> archive-audit reads only the member list of a zip, tar or `.gz`/`.bz2`/`.xz` file and tells you which entries would escape the folder, plus links, special files, name collisions and size bombs. It never extracts. Zero dependencies.
 
 <div align="center">
 
@@ -30,6 +30,7 @@ Path traversal in archives ("zip slip", "tar slip") is a long-running source of 
 pip install git+https://github.com/purkat0301-sys/archive-audit
 
 archive-audit download.zip backup.tar.gz     # exit 1 if any member is an error
+archive-audit dump.sql.gz                    # warns if it unpacks to a bomb; nothing is written
 archive-audit --fail-on warn upload.zip      # also fail on warnings
 archive-audit --list-rules
 ```
@@ -55,7 +56,7 @@ if report.errors():
 | AA007 | warn | same path twice (a later member replaces an earlier one) |
 | AA008 | warn | names that differ only in letter case |
 | AA009 | warn | control character in a name |
-| AA010 | warn | size bomb: declared size, ratio per member, member count (limits are options) |
+| AA010 | warn | size bomb: declared size, ratio per member, member count, or a gzip/bzip2/xz stream that unpacks too far (limits are options) |
 | AA011 | info | Windows reserved name (`CON`, `NUL`, ...) or trailing dot / space |
 | AA012 | warn | a file name ending in `..` |
 
@@ -72,12 +73,13 @@ Names are checked with both `/` and `\` as separators, so an archive that is har
 - **tar, by behaviour:** 1500 random archives extracted with `tarfile` and no filter in a sandbox: 982 created something outside the folder, **all 982 were flagged, 0 missed**. 360 more were flagged for links and absolute names that did no damage by themselves.
 - **tar, per member:** 5645 members judged by `tarfile.data_filter` and by archive-audit: **identical on all 5645** (after the first run found and fixed a bug with `..` inside a symlink's own name).
 - **zip, against `unzip`:** `unzip` wrote outside the folder 0 times in 600 tests (it is a safe extractor), so the check is about names: we flagged 167 of the 207 names it had to rewrite; the other 40 are `d/../ok`-style names that resolve inside, which we treat as safe. We also flag names `unzip` accepts but Windows would not (absolute, drive letters, backslashes).
-- Not measured: other extractors (7-Zip, `bsdtar`, Windows, macOS), real-world archives, the bomb thresholds (my defaults), zip symlink members beyond unit tests. The evals are not run in CI; 31 tests are, on Python 3.10 to 3.13.
+- **gzip / bzip2 / xz, against the command-line tools:** 600 random files (compressed tars and single files, some concatenated, some cut short). Unpacked size equal to `gzip -dc` / `bzip2 -dc` / `xz -dc` on all 545 readable files; the 55 damaged files are refused, as the tools refuse them; member lists equal to GNU `tar -t` on all 247 compressed tars; single-file names equal to `gzip -lN` on all 90 gzip files. The bomb flag matches the tools' byte counts against the limits on all 545. A 13 MB gzip of 3 GB of zeros is stopped at the 1 GiB default in about half a second on the machine used for these runs, using about 17 MB of memory.
+- Not measured: other extractors (7-Zip, `bsdtar`, Windows, macOS), real-world archives, the bomb thresholds (my defaults), zip symlink members beyond unit tests. The evals are not run in CI; 52 tests are, on Python 3.10 to 3.13.
 
 ## Limits
 
-- Reads headers only: a zip's declared sizes can lie, and nested archives are not opened.
-- zip and tar (including `.tar.gz`, `.tar.bz2`, `.tar.xz` through Python's `tarfile`). No 7z or rar.
+- Reads headers only for zip and plain tar: a zip's declared sizes can lie, and nested archives are not opened. gzip, bzip2 and xz streams are decompressed in memory to count them, which costs CPU time up to `--max-size`.
+- zip, tar, gzip, bzip2, xz (and their compressed tars). No 7z, rar or zstd.
 - It tells you what is risky, not whether the sender is malicious.
 
 ## Compared with other options

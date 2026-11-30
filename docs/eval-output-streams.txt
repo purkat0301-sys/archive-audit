@@ -1,0 +1,13 @@
+$ python eval/stream_eval.py 600
+bomb agree: 545
+damaged after the limit: 1
+damaged agree: 55
+gzip name agree: 90
+readable: 544
+size agree: 545
+tar names agree: 247
+('bomb', False): 462
+('bomb', True): 83
+('files', 'bzip2'): 206
+('files', 'gzip'): 202
+('files', 'xz'): 192
